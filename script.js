@@ -213,6 +213,9 @@
   }
 
   function spawnSparks(x, y, color, count = 12) {
+    if (state.sparks.length > 120) {
+      state.sparks.splice(0, state.sparks.length - 120);
+    }
     for (let i = 0; i < count; i++) {
       const angle = rand(0, Math.PI * 2);
       const speed = rand(40, 160);

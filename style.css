@@ -87,7 +87,50 @@ body {
   color: var(--accent-bright);
 }
 
-.target-band {
+.hud-center {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.filament-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.filament-swatches {
+  display: flex;
+  gap: 6px;
+}
+
+.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  color: #111;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.swatch[data-color="red"] { background: #ff4d4d; }
+.swatch[data-color="blue"] { background: #4da6ff; }
+.swatch[data-color="yellow"] { background: #ffd93d; }
+.swatch[data-color="green"] { background: #4cd964; }
+
+.swatch.active {
+  transform: scale(1.16);
+  border-color: #fff;
+  box-shadow: 0 0 10px currentColor;
+}
   display: flex;
   flex-direction: column;
   align-items: center;

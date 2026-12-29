@@ -23,6 +23,15 @@
   const menuLevels = document.getElementById("menu-levels");
   const selectedLevelLabel = document.getElementById("selected-level-label");
   const levelCards = document.querySelectorAll(".level-card");
+  const swatches = document.querySelectorAll(".swatch");
+
+  const FILAMENT_COLORS = {
+    red: "#ff4d4d",
+    blue: "#4da6ff",
+    yellow: "#ffd93d",
+    green: "#4cd964",
+  };
+  const FILAMENT_KEYS = ["red", "blue", "yellow", "green"];
 
   const finalScoreEl = document.getElementById("final-score");
   const finalComboEl = document.getElementById("final-combo");
@@ -86,6 +95,7 @@
     ventCooldown: 0,
     pointer: { x: 0, y: 0, down: false },
     player: { x: 0, y: 0, radius: 18, speed: 290, angle: 0 },
+    activeFilament: "red",
     keys: {},
     spaceDown: false,
     lastTime: 0,
@@ -128,6 +138,7 @@
     const radius = isCore ? rand(26, 32) : rand(18, 25);
     const startTemp = rand(580, 920);
     const heatRate = rand(38, 72) * (1 + (state.shift - 1) * 0.14);
+    const filament = FILAMENT_KEYS[Math.floor(Math.random() * FILAMENT_KEYS.length)];
 
     state.embers.push({
       x: rand(margin, Math.max(margin + 10, state.width - margin)),
@@ -138,6 +149,7 @@
       temp: startTemp,
       heatRate,
       isCore,
+      filament,
       scanProgress: 0,
       pulse: rand(0, Math.PI * 2),
     });
@@ -299,17 +311,24 @@
         ember.scanProgress += dt * (ember.isCore ? 1.4 : 1.9);
         if (ember.scanProgress >= 1) {
           const inBand = ember.temp >= state.bandMin && ember.temp <= state.bandMax;
-          if (inBand) {
+          const colorMatch = ember.filament === state.activeFilament;
+          if (inBand && colorMatch) {
             const base = ember.isCore ? 300 : 100;
-            const pts = base * state.combo;
+            const pts = Math.round(base * 1.5) * state.combo;
             state.score += pts;
             state.scanned += 1;
             state.combo = Math.min(12, state.combo + 1);
             state.maxCombo = Math.max(state.maxCombo, state.combo);
-            state.integrity = Math.min(100, state.integrity + 4);
-            addPopup(ember.x, ember.y, `+${pts}`, "#ffd166");
-            spawnSparks(ember.x, ember.y, "#ffb347", 16);
-            playTone(520 + state.combo * 35, 0.14, "sine", 0.08);
+            state.integrity = Math.min(100, state.integrity + 5);
+            addPopup(ember.x, ember.y, `MATCH +${pts}`, FILAMENT_COLORS[ember.filament]);
+            spawnSparks(ember.x, ember.y, FILAMENT_COLORS[ember.filament], 18);
+            playTone(540 + state.combo * 35, 0.14, "sine", 0.08);
+          } else if (inBand) {
+            state.combo = 1;
+            state.integrity -= 6;
+            addPopup(ember.x, ember.y, "COLOR MISMATCH!", "#ff9f43");
+            spawnSparks(ember.x, ember.y, "#ff9f43", 10);
+            playTone(230, 0.18, "triangle", 0.06);
           } else {
             state.combo = 1;
             state.integrity -= 10;
@@ -541,7 +560,7 @@
     ctx.strokeRect(radius - 4, -4, 14, 8);
 
     // Glowing visor core
-    ctx.fillStyle = scanning ? "#4cd964" : "#ffb347";
+    ctx.fillStyle = FILAMENT_COLORS[state.activeFilament] || "#ffb347";
     ctx.beginPath();
     ctx.arc(4, 0, 6, 0, Math.PI * 2);
     ctx.fill();
@@ -667,9 +686,9 @@
       ctx.arc(ember.x, ember.y, glowRadius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Core ring
-      ctx.strokeStyle = ember.isCore ? "#ffd166" : "rgba(255,255,255,0.28)";
-      ctx.lineWidth = ember.isCore ? 2.5 : 1.2;
+      // Filament color ring
+      ctx.strokeStyle = FILAMENT_COLORS[ember.filament] || "#ffd166";
+      ctx.lineWidth = ember.isCore ? 3.2 : 2.2;
       ctx.beginPath();
       ctx.arc(ember.x, ember.y, ember.radius * 0.72, 0, Math.PI * 2);
       ctx.stroke();
@@ -788,6 +807,17 @@
       state.spaceDown = true;
     } else if (e.key === "e" || e.key === "E") {
       triggerVent();
+    } else if (e.key === "1") {
+      setFilament("red");
+    } else if (e.key === "2") {
+      setFilament("blue");
+    } else if (e.key === "3") {
+      setFilament("yellow");
+    } else if (e.key === "4") {
+      setFilament("green");
+    } else if (e.key === "q" || e.key === "Q") {
+      const idx = (FILAMENT_KEYS.indexOf(state.activeFilament) + 1) % FILAMENT_KEYS.length;
+      setFilament(FILAMENT_KEYS[idx]);
     }
   });
 
@@ -818,6 +848,17 @@
       selectedLevelLabel.textContent = card.dataset.label;
       showMenuView(menuMain);
     });
+  });
+
+  function setFilament(color) {
+    state.activeFilament = color;
+    swatches.forEach((s) => {
+      s.classList.toggle("active", s.dataset.color === color);
+    });
+  }
+
+  swatches.forEach((s) => {
+    s.addEventListener("click", () => setFilament(s.dataset.color));
   });
 
   startBtn.addEventListener("click", startGame);

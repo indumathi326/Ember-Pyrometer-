@@ -281,6 +281,58 @@
     playTone(130, 0.45, "sawtooth", 0.1);
   }
 
+  function getPyrometerNodes() {
+    const { width, height, embers } = state;
+    const avgTemp =
+      embers.length > 0
+        ? embers.reduce((sum, e) => sum + e.temp, 0) / embers.length
+        : 650;
+    const peakTemp =
+      embers.length > 0
+        ? Math.max(...embers.map((e) => e.temp))
+        : 700;
+
+    const nodes = [
+      { label: "NODE A • HEARTH", x: 54, temp: avgTemp },
+      { label: "NODE B • CRUCIBLE", x: width - 54, temp: peakTemp },
+    ];
+    if (state.shift >= 2) {
+      nodes.push({ label: "NODE C • ANVIL", x: 142, temp: (avgTemp + peakTemp) / 2 });
+    }
+    if (state.shift >= 3) {
+      nodes.push({ label: "NODE D • FLUE", x: width - 142, temp: state.kilnTemp });
+    }
+    const y = height - 92;
+    return nodes.map((n) => ({ ...n, y, rx: n.x - 36, ry: y - 68, rw: 72, rh: 142 }));
+  }
+
+  function resolveCircleRect(circle, rx, ry, rw, rh) {
+    const closestX = Math.max(rx, Math.min(circle.x, rx + rw));
+    const closestY = Math.max(ry, Math.min(circle.y, ry + rh));
+    const dx = circle.x - closestX;
+    const dy = circle.y - closestY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < circle.radius && dist > 0.0001) {
+      const push = circle.radius - dist;
+      circle.x += (dx / dist) * push;
+      circle.y += (dy / dist) * push;
+    }
+  }
+
+  function resolveCircleCircle(a, bx, by, br) {
+    const dx = a.x - bx;
+    const dy = a.y - by;
+    const dist = Math.hypot(dx, dy);
+    const minDist = a.radius + br;
+    if (dist < minDist && dist > 0.0001) {
+      const push = minDist - dist;
+      a.x += (dx / dist) * push;
+      a.y += (dy / dist) * push;
+      return true;
+    }
+    return false;
+  }
+
   function update(dt) {
     if (!state.running) return;
 
@@ -349,6 +401,46 @@
     state.player.x = Math.max(state.player.radius, Math.min(state.width - state.player.radius, state.player.x));
     state.player.y = Math.max(state.player.radius, Math.min(state.height - state.player.radius, state.player.y));
     state.player.angle = Math.atan2(state.pointer.y - state.player.y, state.pointer.x - state.player.x);
+
+    // Accurate collisions: Player vs Pyrometer Nodes
+    for (const node of getPyrometerNodes()) {
+      resolveCircleRect(state.player, node.rx, node.ry, node.rw, node.rh);
+    }
+
+    // Player vs Blast Furnace Hearth (dangerous core zone)
+    const furnaceR = Math.min(state.width * 0.34, 240);
+    const fx = state.width / 2;
+    const fy = state.height + 10;
+    if (resolveCircleCircle(state.player, fx, fy, furnaceR * 0.72)) {
+      if (state.playerInvuln <= 0) {
+        state.playerInvuln = 0.9;
+        state.integrity -= 10;
+        addPopup(state.player.x, state.player.y - 20, "FURNACE HEAT!", "#ff6b35");
+        spawnSparks(state.player.x, state.player.y, "#ffae34", 12);
+        playTone(170, 0.2, "sawtooth", 0.07);
+      }
+    }
+
+    // Player vs Fragile Cores (solid obstacle)
+    for (const core of state.fragileCores) {
+      resolveCircleCircle(state.player, core.x, core.y, core.radius);
+    }
+
+    // Player vs Overheated Embers (dangerous zone)
+    for (const ember of state.embers) {
+      if (
+        ember.temp >= 1200 &&
+        state.playerInvuln <= 0 &&
+        Math.hypot(ember.x - state.player.x, ember.y - state.player.y) <= ember.radius + state.player.radius
+      ) {
+        state.playerInvuln = 0.85;
+        state.integrity -= 8;
+        state.combo = 1;
+        addPopup(state.player.x, state.player.y - 20, "SCORCHED!", "#ff4d6d");
+        spawnSparks(state.player.x, state.player.y, "#ff4d6d", 12);
+        playTone(180, 0.2, "square", 0.07);
+      }
+    }
 
     const spawnInterval = Math.max(0.65, 1.85 - (state.shift - 1) * 0.12);
     state.spawnTimer -= dt;
@@ -777,32 +869,13 @@
   }
 
   function drawPyrometerNodes() {
-    const { width, height, embers, bandMin, bandMax, time } = state;
-    const avgTemp =
-      embers.length > 0
-        ? embers.reduce((sum, e) => sum + e.temp, 0) / embers.length
-        : 650;
-    const peakTemp =
-      embers.length > 0
-        ? Math.max(...embers.map((e) => e.temp))
-        : 700;
-
-    const nodes = [
-      { label: "NODE A • HEARTH", x: 54, temp: avgTemp },
-      { label: "NODE B • CRUCIBLE", x: width - 54, temp: peakTemp },
-    ];
-    if (state.shift >= 2) {
-      nodes.push({ label: "NODE C • ANVIL", x: 142, temp: (avgTemp + peakTemp) / 2 });
-    }
-    if (state.shift >= 3) {
-      nodes.push({ label: "NODE D • FLUE", x: width - 142, temp: state.kilnTemp });
-    }
-
-    const y = height - 92;
+    const { bandMin, bandMax, time } = state;
+    const nodes = getPyrometerNodes();
     const meterH = 96;
     const meterW = 12;
 
     for (const node of nodes) {
+      const y = node.y;
       const norm = Math.max(0, Math.min(1, (node.temp - 400) / 1100));
       const color = tempToColor(node.temp);
       const flicker = 0.88 + 0.12 * Math.sin(time * 9 + node.x);

@@ -774,6 +774,12 @@
       { label: "NODE A • HEARTH", x: 54, temp: avgTemp },
       { label: "NODE B • CRUCIBLE", x: width - 54, temp: peakTemp },
     ];
+    if (state.shift >= 2) {
+      nodes.push({ label: "NODE C • ANVIL", x: 142, temp: (avgTemp + peakTemp) / 2 });
+    }
+    if (state.shift >= 3) {
+      nodes.push({ label: "NODE D • FLUE", x: width - 142, temp: state.kilnTemp });
+    }
 
     const y = height - 92;
     const meterH = 96;

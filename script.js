@@ -69,6 +69,7 @@
     bandMax: 1150,
     embers: [],
     sparks: [],
+    ambientSparks: [],
     popups: [],
     ventWaves: [],
     spawnTimer: 0,
@@ -76,6 +77,7 @@
     pointer: { x: 0, y: 0, down: false },
     spaceDown: false,
     lastTime: 0,
+    time: 0,
   };
 
   function resize() {
@@ -310,6 +312,26 @@
       if (w.life <= 0) state.ventWaves.splice(i, 1);
     }
 
+    // Ambient rising forge sparks
+    if (state.ambientSparks.length < 36 && Math.random() < 0.45) {
+      state.ambientSparks.push({
+        x: rand(state.width * 0.15, state.width * 0.85),
+        y: state.height - rand(10, 50),
+        vx: rand(-14, 14),
+        vy: rand(-55, -24),
+        life: rand(1.4, 3.0),
+        maxLife: 3.0,
+        size: rand(1, 2.4),
+      });
+    }
+    for (let i = state.ambientSparks.length - 1; i >= 0; i--) {
+      const a = state.ambientSparks[i];
+      a.x += a.vx * dt + Math.sin(state.time * 3 + i) * 6 * dt;
+      a.y += a.vy * dt;
+      a.life -= dt;
+      if (a.life <= 0 || a.y < 0) state.ambientSparks.splice(i, 1);
+    }
+
     updateHUD();
     if (state.integrity <= 0) {
       state.integrity = 0;
@@ -318,21 +340,88 @@
     }
   }
 
+  function drawForgeEnvironment() {
+    const { width, height, time } = state;
+    const flicker = 0.92 + Math.sin(time * 7.3) * 0.05 + Math.cos(time * 13.1) * 0.03;
+
+    // Dark metallic workshop wall
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, height);
+    wallGrad.addColorStop(0, "#0b0a0b");
+    wallGrad.addColorStop(0.55, "#151213");
+    wallGrad.addColorStop(1, "#1e120d");
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Brushed steel vertical seams & rivets
+    const panelW = 140;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.035)";
+    ctx.lineWidth = 1;
+    for (let x = panelW; x < width; x += panelW) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(255, 210, 170, 0.06)";
+      for (let y = 36; y < height - 80; y += 90) {
+        ctx.beginPath();
+        ctx.arc(x - 8, y, 2, 0, Math.PI * 2);
+        ctx.arc(x + 8, y, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Glowing furnace hearth at bottom center
+    const fx = width / 2;
+    const fy = height;
+    const furnaceR = Math.min(width * 0.34, 240);
+
+    const hearthGlow = ctx.createRadialGradient(fx, fy, 10, fx, fy, furnaceR * 2.1 * flicker);
+    hearthGlow.addColorStop(0, "rgba(255, 190, 70, 0.42)");
+    hearthGlow.addColorStop(0.35, "rgba(255, 85, 20, 0.2)");
+    hearthGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = hearthGlow;
+    ctx.fillRect(0, 0, width, height);
+
+    // Iron furnace arch
+    ctx.save();
+    ctx.fillStyle = "#161314";
+    ctx.strokeStyle = "#332926";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(fx, fy + 10, furnaceR * 0.72, Math.PI, 0);
+    ctx.lineTo(fx + furnaceR * 0.72, fy + 10);
+    ctx.lineTo(fx - furnaceR * 0.72, fy + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Roaring furnace core
+    const coreGrad = ctx.createRadialGradient(fx, fy, 6, fx, fy, furnaceR * 0.56 * flicker);
+    coreGrad.addColorStop(0, "#fff8dc");
+    coreGrad.addColorStop(0.35, "#ffae34");
+    coreGrad.addColorStop(0.75, "#d93814");
+    coreGrad.addColorStop(1, "rgba(40, 10, 5, 0.9)");
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(fx, fy + 10, furnaceR * 0.56, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Ambient rising sparks
+    for (const a of state.ambientSparks) {
+      ctx.globalAlpha = Math.max(0, (a.life / a.maxLife) * 0.65);
+      ctx.fillStyle = "#ffaa44";
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, a.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function draw() {
-    // Background forge glow
-    const bgGrad = ctx.createRadialGradient(
-      state.width / 2,
-      state.height * 0.85,
-      40,
-      state.width / 2,
-      state.height / 2,
-      Math.max(state.width, state.height)
-    );
-    bgGrad.addColorStop(0, "#2b1208");
-    bgGrad.addColorStop(0.55, "#130906");
-    bgGrad.addColorStop(1, "#080504");
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, state.width, state.height);
+    drawForgeEnvironment();
 
     // Vent waves
     for (const w of state.ventWaves) {
@@ -453,6 +542,7 @@
   function loop(ts) {
     const dt = Math.min(0.05, (ts - state.lastTime) / 1000 || 0);
     state.lastTime = ts;
+    state.time += dt;
     update(dt);
     draw();
     requestAnimationFrame(loop);

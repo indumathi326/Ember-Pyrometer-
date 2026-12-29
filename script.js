@@ -92,6 +92,7 @@
     bandMax: 1150,
     kilnTemp: 980,
     embers: [],
+    fragileCores: [],
     sparks: [],
     ambientSparks: [],
     popups: [],
@@ -237,6 +238,11 @@
     state.integrity = 100;
     state.kilnTemp = 980;
     state.embers = [];
+    state.fragileCores = [
+      { x: state.width * 0.24, y: state.height * 0.26, hp: 100, radius: 22 },
+      { x: state.width * 0.5, y: state.height * 0.2, hp: 100, radius: 22 },
+      { x: state.width * 0.76, y: state.height * 0.26, hp: 100, radius: 22 },
+    ];
     state.sparks = [];
     state.popups = [];
     state.ventWaves = [];
@@ -270,6 +276,26 @@
     state.kilnTemp = Math.max(450, Math.min(1500, state.kilnTemp + (12 + state.shift * 3) * dt));
     if (state.kilnTemp > 1250 || state.kilnTemp < 700) {
       state.integrity -= 3.2 * dt;
+    }
+
+    // Fragile cores: damaged by excessive furnace/kiln temperatures (> 1150°C)
+    for (let i = state.fragileCores.length - 1; i >= 0; i--) {
+      const core = state.fragileCores[i];
+      if (state.kilnTemp > state.bandMax) {
+        const excess = (state.kilnTemp - state.bandMax) / 100;
+        core.hp -= (4.5 + excess * 6) * dt;
+      } else if (state.kilnTemp >= state.bandMin) {
+        core.hp = Math.min(100, core.hp + 2.0 * dt);
+      }
+
+      if (core.hp <= 0) {
+        state.integrity -= 20;
+        state.combo = 1;
+        addPopup(core.x, core.y, "CORE SHATTERED!", "#ff3b30");
+        spawnSparks(core.x, core.y, "#7be0ff", 24);
+        playTone(140, 0.35, "sawtooth", 0.1);
+        state.fragileCores.splice(i, 1);
+      }
     }
 
     // Player movement (Keyboard WASD/Arrows + smooth Mouse follow when no keys held)
@@ -671,10 +697,52 @@
     }
   }
 
+  function drawFragileCores() {
+    const overheating = state.kilnTemp > state.bandMax;
+    for (const core of state.fragileCores) {
+      const hpRatio = Math.max(0, core.hp / 100);
+      const color = overheating ? "#ff4d4d" : "#7be0ff";
+
+      ctx.save();
+      ctx.translate(core.x, core.y);
+
+      // Crystal hexagon
+      ctx.fillStyle = overheating ? "rgba(255, 77, 77, 0.22)" : "rgba(123, 224, 255, 0.18)";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 6;
+        const px = Math.cos(a) * core.radius;
+        const py = Math.sin(a) * core.radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Integrity ring
+      ctx.strokeStyle = hpRatio > 0.4 ? "#4cd964" : "#ff3b30";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, core.radius + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * hpRatio);
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff3e8";
+      ctx.font = "bold 10px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${Math.round(core.hp)}%`, 0, 4);
+
+      ctx.restore();
+    }
+  }
+
   function draw() {
     drawForgeEnvironment();
     drawForgeGrid();
     drawPyrometerNodes();
+    drawFragileCores();
 
     // Vent waves
     for (const w of state.ventWaves) {

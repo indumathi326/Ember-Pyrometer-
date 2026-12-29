@@ -549,9 +549,89 @@
     ctx.restore();
   }
 
+  function drawPyrometerNodes() {
+    const { width, height, embers, bandMin, bandMax, time } = state;
+    const avgTemp =
+      embers.length > 0
+        ? embers.reduce((sum, e) => sum + e.temp, 0) / embers.length
+        : 650;
+    const peakTemp =
+      embers.length > 0
+        ? Math.max(...embers.map((e) => e.temp))
+        : 700;
+
+    const nodes = [
+      { label: "NODE A • HEARTH", x: 54, temp: avgTemp },
+      { label: "NODE B • CRUCIBLE", x: width - 54, temp: peakTemp },
+    ];
+
+    const y = height - 92;
+    const meterH = 96;
+    const meterW = 12;
+
+    for (const node of nodes) {
+      const norm = Math.max(0, Math.min(1, (node.temp - 400) / 1100));
+      const color = tempToColor(node.temp);
+      const flicker = 0.88 + 0.12 * Math.sin(time * 9 + node.x);
+
+      ctx.save();
+
+      // Node housing
+      ctx.fillStyle = "rgba(18, 14, 14, 0.9)";
+      ctx.strokeStyle = "rgba(255, 140, 50, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(node.x - 36, y - 68, 72, 142, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing filament indicator
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14 * norm * flicker;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(node.x, y - 42, 11, Math.PI * 0.85, Math.PI * 0.15, false);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Temperature meter track
+      const mx = node.x - meterW / 2;
+      const my = y - 18;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.fillRect(mx, my, meterW, meterH);
+
+      // Target band marker on meter
+      const bandTopNorm = (bandMax - 400) / 1100;
+      const bandBotNorm = (bandMin - 400) / 1100;
+      const bandY = my + meterH * (1 - bandTopNorm);
+      const bandH = meterH * (bandTopNorm - bandBotNorm);
+      ctx.fillStyle = "rgba(76, 217, 100, 0.25)";
+      ctx.fillRect(mx - 3, bandY, meterW + 6, bandH);
+
+      // Live meter fill
+      const fillH = meterH * norm;
+      ctx.fillStyle = color;
+      ctx.fillRect(mx, my + meterH - fillH, meterW, fillH);
+
+      // Labels
+      ctx.fillStyle = "#b09585";
+      ctx.font = "bold 9px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(node.label, node.x, y - 56);
+
+      ctx.fillStyle = "#fff3e8";
+      ctx.font = "bold 11px Consolas, monospace";
+      ctx.fillText(`${Math.round(node.temp)}°C`, node.x, y + meterH - 4);
+
+      ctx.restore();
+    }
+  }
+
   function draw() {
     drawForgeEnvironment();
     drawForgeGrid();
+    drawPyrometerNodes();
 
     // Vent waves
     for (const w of state.ventWaves) {

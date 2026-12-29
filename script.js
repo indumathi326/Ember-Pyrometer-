@@ -53,6 +53,8 @@
   // Audio synthesizer (Web Audio API)
   let audioCtx = null;
   let muted = false;
+  let musicOsc = null;
+  let musicGain = null;
 
   function ensureAudio() {
     if (!audioCtx && !muted) {
@@ -62,6 +64,33 @@
     if (audioCtx && audioCtx.state === "suspended") {
       audioCtx.resume();
     }
+  }
+
+  function startMusic() {
+    if (muted || !audioCtx || musicOsc) return;
+    musicOsc = audioCtx.createOscillator();
+    musicGain = audioCtx.createGain();
+    musicOsc.type = "triangle";
+    musicOsc.frequency.setValueAtTime(55, audioCtx.currentTime);
+    musicGain.gain.setValueAtTime(0.025, audioCtx.currentTime);
+    musicOsc.connect(musicGain);
+    musicGain.connect(audioCtx.destination);
+    musicOsc.start();
+  }
+
+  function stopMusic() {
+    if (musicOsc) {
+      musicOsc.stop();
+      musicOsc.disconnect();
+      musicOsc = null;
+      musicGain = null;
+    }
+  }
+
+  function playLevelUpSound() {
+    [440, 554, 659, 880].forEach((freq, idx) => {
+      setTimeout(() => playTone(freq, 0.18, "sine", 0.08), idx * 90);
+    });
   }
 
   function playTone(freq, duration, type = "sine", gainVal = 0.08) {
@@ -81,6 +110,12 @@
   muteBtn.addEventListener("click", () => {
     muted = !muted;
     muteBtn.textContent = muted ? "🔇" : "🔊";
+    if (muted) {
+      stopMusic();
+    } else if (state.running) {
+      ensureAudio();
+      startMusic();
+    }
   });
 
   // Game state
@@ -276,11 +311,13 @@
 
     startOverlay.classList.remove("active");
     gameoverOverlay.classList.remove("active");
+    startMusic();
     updateHUD();
   }
 
   function endGame() {
     state.running = false;
+    stopMusic();
     finalScoreEl.textContent = state.score.toLocaleString();
     finalComboEl.textContent = `x${state.maxCombo}`;
     finalScannedEl.textContent = state.scanned;
@@ -346,7 +383,12 @@
 
     state.ventCooldown = Math.max(0, state.ventCooldown - dt);
     state.playerInvuln = Math.max(0, state.playerInvuln - dt);
-    state.shift = state.startShift + Math.floor(state.scanned / 8);
+    const nextShift = state.startShift + Math.floor(state.scanned / 8);
+    if (nextShift > state.shift) {
+      state.shift = nextShift;
+      addPopup(state.width / 2, state.height * 0.28, `LEVEL ${state.shift} REACHED!`, "#ffd166");
+      playLevelUpSound();
+    }
 
     // Narrower target band in Level 3 for advanced Pyrometer challenge
     if (state.shift >= 3) {
@@ -1325,6 +1367,7 @@
     swatches.forEach((s) => {
       s.classList.toggle("active", s.dataset.color === color);
     });
+    playTone(420, 0.06, "sine", 0.04);
   }
 
   swatches.forEach((s) => {

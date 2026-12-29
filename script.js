@@ -420,8 +420,46 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawForgeGrid() {
+    const { width, height, time } = state;
+    const cols = 6;
+    const rows = 6;
+    const maxGridSize = Math.min(width * 0.62, height * 0.62, 420);
+    const gap = Math.round(maxGridSize * 0.035);
+    const cellSize = Math.floor((maxGridSize - gap * (cols - 1)) / cols);
+    const totalW = cellSize * cols + gap * (cols - 1);
+    const totalH = cellSize * rows + gap * (rows - 1);
+    const startX = Math.round((width - totalW) / 2);
+    const startY = Math.round((height - totalH) / 2) - 10;
+
+    ctx.save();
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = startX + c * (cellSize + gap);
+        const y = startY + r * (cellSize + gap);
+        const wave = 0.65 + 0.35 * Math.sin(time * 2.2 + r * 0.55 + c * 0.55);
+
+        ctx.shadowColor = `rgba(255, 130, 40, ${0.45 * wave})`;
+        ctx.shadowBlur = 12;
+
+        const cellGrad = ctx.createLinearGradient(x, y, x + cellSize, y + cellSize);
+        cellGrad.addColorStop(0, `rgba(255, 145, 55, ${0.14 * wave})`);
+        cellGrad.addColorStop(1, `rgba(180, 55, 18, ${0.12 * wave})`);
+        ctx.fillStyle = cellGrad;
+        ctx.fillRect(x, y, cellSize, cellSize);
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = `rgba(255, 170, 80, ${0.42 * wave})`;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 0.5, y + 0.5, cellSize - 1, cellSize - 1);
+      }
+    }
+    ctx.restore();
+  }
+
   function draw() {
     drawForgeEnvironment();
+    drawForgeGrid();
 
     // Vent waves
     for (const w of state.ventWaves) {

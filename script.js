@@ -24,6 +24,10 @@
   const selectedLevelLabel = document.getElementById("selected-level-label");
   const levelCards = document.querySelectorAll(".level-card");
   const swatches = document.querySelectorAll(".swatch");
+  const kilnTempEl = document.getElementById("kiln-temp-val");
+  const kilnStatusEl = document.getElementById("kiln-status");
+  const kilnCoolBtn = document.getElementById("kiln-cool-btn");
+  const kilnStokeBtn = document.getElementById("kiln-stoke-btn");
 
   const FILAMENT_COLORS = {
     red: "#ff4d4d",
@@ -86,6 +90,7 @@
     integrity: 100,
     bandMin: 850,
     bandMax: 1150,
+    kilnTemp: 980,
     embers: [],
     sparks: [],
     ambientSparks: [],
@@ -206,6 +211,18 @@
     const pct = Math.max(0, Math.min(100, Math.round(state.integrity)));
     integrityVal.textContent = `${pct}%`;
     integrityBar.style.width = `${pct}%`;
+
+    kilnTempEl.textContent = `${Math.round(state.kilnTemp)}°C`;
+    if (state.kilnTemp < state.bandMin) {
+      kilnStatusEl.textContent = "UNDER-FIRED";
+      kilnStatusEl.className = "kiln-status cold";
+    } else if (state.kilnTemp > state.bandMax) {
+      kilnStatusEl.textContent = "OVER-FIRED";
+      kilnStatusEl.className = "kiln-status hot";
+    } else {
+      kilnStatusEl.textContent = "OPTIMAL";
+      kilnStatusEl.className = "kiln-status optimal";
+    }
   }
 
   function startGame() {
@@ -218,6 +235,7 @@
     state.peakTemp = 0;
     state.shift = state.startShift;
     state.integrity = 100;
+    state.kilnTemp = 980;
     state.embers = [];
     state.sparks = [];
     state.popups = [];
@@ -247,6 +265,12 @@
 
     state.ventCooldown = Math.max(0, state.ventCooldown - dt);
     state.shift = state.startShift + Math.floor(state.scanned / 8);
+
+    // Kiln temperature drift & integrity feedback
+    state.kilnTemp = Math.max(450, Math.min(1500, state.kilnTemp + (12 + state.shift * 3) * dt));
+    if (state.kilnTemp > 1250 || state.kilnTemp < 700) {
+      state.integrity -= 3.2 * dt;
+    }
 
     // Player movement (Keyboard WASD/Arrows + smooth Mouse follow when no keys held)
     let moveX = 0;
@@ -818,6 +842,10 @@
     } else if (e.key === "q" || e.key === "Q") {
       const idx = (FILAMENT_KEYS.indexOf(state.activeFilament) + 1) % FILAMENT_KEYS.length;
       setFilament(FILAMENT_KEYS[idx]);
+    } else if (e.key === "z" || e.key === "Z") {
+      adjustKiln(-65);
+    } else if (e.key === "x" || e.key === "X") {
+      adjustKiln(65);
     }
   });
 
@@ -849,6 +877,23 @@
       showMenuView(menuMain);
     });
   });
+
+  function adjustKiln(delta) {
+    if (!state.running) return;
+    ensureAudio();
+    state.kilnTemp = Math.max(450, Math.min(1500, state.kilnTemp + delta));
+    playTone(delta > 0 ? 340 : 210, 0.12, "triangle", 0.07);
+    addPopup(
+      state.player.x,
+      state.player.y - 24,
+      delta > 0 ? `STOKE +${delta}°C` : `COOL ${delta}°C`,
+      delta > 0 ? "#ff9f2e" : "#7be0ff"
+    );
+    updateHUD();
+  }
+
+  kilnCoolBtn.addEventListener("click", () => adjustKiln(-65));
+  kilnStokeBtn.addEventListener("click", () => adjustKiln(65));
 
   function setFilament(color) {
     state.activeFilament = color;

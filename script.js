@@ -288,6 +288,15 @@
     state.playerInvuln = Math.max(0, state.playerInvuln - dt);
     state.shift = state.startShift + Math.floor(state.scanned / 8);
 
+    // Narrower target band in Level 3 for advanced Pyrometer challenge
+    if (state.shift >= 3) {
+      state.bandMin = 900;
+      state.bandMax = 1100;
+    } else {
+      state.bandMin = 850;
+      state.bandMax = 1150;
+    }
+
     // Kiln temperature drift & integrity feedback
     state.kilnTemp = Math.max(450, Math.min(1500, state.kilnTemp + (12 + state.shift * 3) * dt));
     if (state.kilnTemp > 1250 || state.kilnTemp < 700) {
@@ -352,23 +361,26 @@
     if (state.shift >= 2) {
       state.draftTimer -= dt;
       if (state.draftTimer <= 0) {
-        const horizontal = Math.random() < 0.5;
-        const fromStart = Math.random() < 0.5;
-        const speed = state.shift >= 3 ? 360 : 270;
-        const lane = horizontal
-          ? rand(80, Math.max(120, state.height - 80))
-          : rand(100, Math.max(140, state.width - 100));
-        state.drafts.push({
-          horizontal,
-          fromStart,
-          lane,
-          pos: horizontal ? (fromStart ? -40 : state.width + 40) : (fromStart ? -40 : state.height + 40),
-          vx: horizontal ? (fromStart ? speed : -speed) : 0,
-          vy: horizontal ? 0 : (fromStart ? speed : -speed),
-          radius: 28,
-          warnTimer: 1.35,
-        });
-        state.draftTimer = state.shift >= 3 ? 3.2 : 4.6;
+        const count = state.shift >= 3 ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          const horizontal = state.shift >= 3 ? k === 0 : Math.random() < 0.5;
+          const fromStart = Math.random() < 0.5;
+          const speed = state.shift >= 3 ? 380 : 270;
+          const lane = horizontal
+            ? rand(80, Math.max(120, state.height - 80))
+            : rand(100, Math.max(140, state.width - 100));
+          state.drafts.push({
+            horizontal,
+            fromStart,
+            lane,
+            pos: horizontal ? (fromStart ? -40 : state.width + 40) : (fromStart ? -40 : state.height + 40),
+            vx: horizontal ? (fromStart ? speed : -speed) : 0,
+            vy: horizontal ? 0 : (fromStart ? speed : -speed),
+            radius: state.shift >= 3 ? 32 : 28,
+            warnTimer: state.shift >= 3 ? 1.15 : 1.35,
+          });
+        }
+        state.draftTimer = state.shift >= 3 ? 2.8 : 4.6;
       }
     }
 
@@ -449,12 +461,14 @@
             spawnSparks(ember.x, ember.y, FILAMENT_COLORS[ember.filament], 18);
             playTone(540 + state.combo * 35, 0.14, "sine", 0.08);
 
-            if (state.validActions % 5 === 0) {
-              state.gravityIndex = (state.gravityIndex + 1) % 4;
+            const gravInterval = state.shift >= 3 ? 3 : 5;
+            if (state.validActions % gravInterval === 0) {
+              const step = state.shift >= 3 ? 1 + (state.validActions % 2) : 1;
+              state.gravityIndex = (state.gravityIndex + step) % 4;
               addPopup(
                 state.width / 2,
                 state.height * 0.35,
-                `GRAVITY 90° CW (${GRAVITY_DIRS[state.gravityIndex].label})`,
+                `GRAVITY SHIFT (${GRAVITY_DIRS[state.gravityIndex].label})`,
                 "#7be0ff"
               );
               playTone(660, 0.22, "triangle", 0.09);
@@ -664,23 +678,26 @@
     if (state.shift >= 2) {
       state.draftTimer -= dt;
       if (state.draftTimer <= 0) {
-        const horizontal = Math.random() < 0.5;
-        const fromStart = Math.random() < 0.5;
-        const speed = state.shift >= 3 ? 360 : 270;
-        const lane = horizontal
-          ? rand(80, Math.max(120, state.height - 80))
-          : rand(100, Math.max(140, state.width - 100));
-        state.drafts.push({
-          horizontal,
-          fromStart,
-          lane,
-          pos: horizontal ? (fromStart ? -40 : state.width + 40) : (fromStart ? -40 : state.height + 40),
-          vx: horizontal ? (fromStart ? speed : -speed) : 0,
-          vy: horizontal ? 0 : (fromStart ? speed : -speed),
-          radius: 28,
-          warnTimer: 1.35,
-        });
-        state.draftTimer = state.shift >= 3 ? 3.2 : 4.6;
+        const count = state.shift >= 3 ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          const horizontal = state.shift >= 3 ? k === 0 : Math.random() < 0.5;
+          const fromStart = Math.random() < 0.5;
+          const speed = state.shift >= 3 ? 380 : 270;
+          const lane = horizontal
+            ? rand(80, Math.max(120, state.height - 80))
+            : rand(100, Math.max(140, state.width - 100));
+          state.drafts.push({
+            horizontal,
+            fromStart,
+            lane,
+            pos: horizontal ? (fromStart ? -40 : state.width + 40) : (fromStart ? -40 : state.height + 40),
+            vx: horizontal ? (fromStart ? speed : -speed) : 0,
+            vy: horizontal ? 0 : (fromStart ? speed : -speed),
+            radius: state.shift >= 3 ? 32 : 28,
+            warnTimer: state.shift >= 3 ? 1.15 : 1.35,
+          });
+        }
+        state.draftTimer = state.shift >= 3 ? 2.8 : 4.6;
       }
     }
 
@@ -1036,23 +1053,26 @@
     if (state.shift >= 2) {
       state.draftTimer -= dt;
       if (state.draftTimer <= 0) {
-        const horizontal = Math.random() < 0.5;
-        const fromStart = Math.random() < 0.5;
-        const speed = state.shift >= 3 ? 360 : 270;
-        const lane = horizontal
-          ? rand(80, Math.max(120, state.height - 80))
-          : rand(100, Math.max(140, state.width - 100));
-        state.drafts.push({
-          horizontal,
-          fromStart,
-          lane,
-          pos: horizontal ? (fromStart ? -40 : state.width + 40) : (fromStart ? -40 : state.height + 40),
-          vx: horizontal ? (fromStart ? speed : -speed) : 0,
-          vy: horizontal ? 0 : (fromStart ? speed : -speed),
-          radius: 28,
-          warnTimer: 1.35,
-        });
-        state.draftTimer = state.shift >= 3 ? 3.2 : 4.6;
+        const count = state.shift >= 3 ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          const horizontal = state.shift >= 3 ? k === 0 : Math.random() < 0.5;
+          const fromStart = Math.random() < 0.5;
+          const speed = state.shift >= 3 ? 380 : 270;
+          const lane = horizontal
+            ? rand(80, Math.max(120, state.height - 80))
+            : rand(100, Math.max(140, state.width - 100));
+          state.drafts.push({
+            horizontal,
+            fromStart,
+            lane,
+            pos: horizontal ? (fromStart ? -40 : state.width + 40) : (fromStart ? -40 : state.height + 40),
+            vx: horizontal ? (fromStart ? speed : -speed) : 0,
+            vy: horizontal ? 0 : (fromStart ? speed : -speed),
+            radius: state.shift >= 3 ? 32 : 28,
+            warnTimer: state.shift >= 3 ? 1.15 : 1.35,
+          });
+        }
+        state.draftTimer = state.shift >= 3 ? 2.8 : 4.6;
       }
     }
 

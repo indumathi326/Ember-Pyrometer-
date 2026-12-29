@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ember Pyrometer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <header class="hud-bar">
+      <div class="hud-group">
+        <div class="hud-item">
+          <span class="hud-label">SCORE</span>
+          <span id="score-val" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">COMBO</span>
+          <span id="combo-val" class="hud-value accent">x1</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">SHIFT</span>
+          <span id="shift-val" class="hud-value">1</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="target-band">
+          <span class="hud-label">TARGET BAND</span>
+          <span id="band-val" class="hud-value band-text">850°C – 1150°C</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-item integrity-wrap">
+          <span class="hud-label">FURNACE INTEGRITY</span>
+          <div class="bar-track">
+            <div id="integrity-bar" class="bar-fill"></div>
+          </div>
+          <span id="integrity-val" class="hud-value">100%</span>
+        </div>
+        <button id="mute-btn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <main class="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <div id="start-overlay" class="overlay active">
+        <div class="panel">
+          <div class="badge">OPTICAL THERMAL INSTRUMENT</div>
+          <h1>EMBER PYROMETER</h1>
+          <p class="subtitle">
+            Calibrate glowing forge embers within the target thermal band before they cool to ash or surge past critical limits.
+          </p>
+          <ul class="controls-list">
+            <li><strong>Aim:</strong> Move Mouse / Touch</li>
+            <li><strong>Scan Ember:</strong> Hold <code>Left Click</code> or <code>Space</code></li>
+            <li><strong>Cool / Vent:</strong> <code>Right Click</code> or <code>E</code> (drops nearby ember heat)</li>
+          </ul>
+          <button id="start-btn" class="primary-btn">IGNITE FURNACE</button>
+        </div>
+      </div>
+
+      <div id="gameover-overlay" class="overlay">
+        <div class="panel">
+          <div class="badge danger">THERMAL CONTAINMENT LOST</div>
+          <h2>SHIFT ENDED</h2>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="hud-label">FINAL SCORE</span>
+              <span id="final-score" class="stat-num">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="hud-label">MAX COMBO</span>
+              <span id="final-combo" class="stat-num">x1</span>
+            </div>
+            <div class="stat-box">
+              <span class="hud-label">EMBERS SCANNED</span>
+              <span id="final-scanned" class="stat-num">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="hud-label">PEAK TEMP</span>
+              <span id="final-temp" class="stat-num">0°C</span>
+            </div>
+          </div>
+          <button id="restart-btn" class="primary-btn">RESTART SHIFT</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,502 @@
+(() => {
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const scoreEl = document.getElementById("score-val");
+  const comboEl = document.getElementById("combo-val");
+  const shiftEl = document.getElementById("shift-val");
+  const bandEl = document.getElementById("band-val");
+  const integrityBar = document.getElementById("integrity-bar");
+  const integrityVal = document.getElementById("integrity-val");
+  const muteBtn = document.getElementById("mute-btn");
+
+  const startOverlay = document.getElementById("start-overlay");
+  const gameoverOverlay = document.getElementById("gameover-overlay");
+  const startBtn = document.getElementById("start-btn");
+  const restartBtn = document.getElementById("restart-btn");
+
+  const finalScoreEl = document.getElementById("final-score");
+  const finalComboEl = document.getElementById("final-combo");
+  const finalScannedEl = document.getElementById("final-scanned");
+  const finalTempEl = document.getElementById("final-temp");
+
+  // Audio synthesizer (Web Audio API)
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (!audioCtx && !muted) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playTone(freq, duration, type = "sine", gainVal = 0.08) {
+    if (muted || !audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? "🔇" : "🔊";
+  });
+
+  // Game state
+  const state = {
+    running: false,
+    width: 0,
+    height: 0,
+    score: 0,
+    combo: 1,
+    maxCombo: 1,
+    scanned: 0,
+    peakTemp: 0,
+    shift: 1,
+    integrity: 100,
+    bandMin: 850,
+    bandMax: 1150,
+    embers: [],
+    sparks: [],
+    popups: [],
+    ventWaves: [],
+    spawnTimer: 0,
+    ventCooldown: 0,
+    pointer: { x: 0, y: 0, down: false },
+    spaceDown: false,
+    lastTime: 0,
+  };
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    state.width = rect.width;
+    state.height = rect.height;
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+    if (state.pointer.x === 0 && state.pointer.y === 0) {
+      state.pointer.x = state.width / 2;
+      state.pointer.y = state.height / 2;
+    }
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function rand(min, max) {
+    return Math.random() * (max - min) + min;
+  }
+
+  function tempToColor(temp) {
+    if (temp < 550) return "#5c4a42";
+    if (temp < state.bandMin) return "#d95326";
+    if (temp <= state.bandMax) return "#ff9f2e";
+    if (temp < 1350) return "#ffe066";
+    return "#ff4d6d";
+  }
+
+  function spawnEmber() {
+    const margin = 60;
+    const isCore = Math.random() < 0.16;
+    const radius = isCore ? rand(26, 32) : rand(18, 25);
+    const startTemp = rand(580, 920);
+    const heatRate = rand(38, 72) * (1 + (state.shift - 1) * 0.14);
+
+    state.embers.push({
+      x: rand(margin, Math.max(margin + 10, state.width - margin)),
+      y: rand(margin, Math.max(margin + 10, state.height - margin)),
+      vx: rand(-22, 22),
+      vy: rand(-26, -6),
+      radius,
+      temp: startTemp,
+      heatRate,
+      isCore,
+      scanProgress: 0,
+      pulse: rand(0, Math.PI * 2),
+    });
+  }
+
+  function spawnSparks(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const angle = rand(0, Math.PI * 2);
+      const speed = rand(40, 160);
+      state.sparks.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: rand(0.35, 0.75),
+        maxLife: 0.75,
+        color,
+        size: rand(1.5, 3.5),
+      });
+    }
+  }
+
+  function addPopup(x, y, text, color) {
+    state.popups.push({ x, y, text, color, life: 1.0 });
+  }
+
+  function triggerVent() {
+    if (!state.running || state.ventCooldown > 0) return;
+    ensureAudio();
+    state.ventCooldown = 1.6;
+    state.ventWaves.push({
+      x: state.pointer.x,
+      y: state.pointer.y,
+      radius: 10,
+      maxRadius: 150,
+      life: 0.45,
+    });
+    playTone(220, 0.25, "triangle", 0.09);
+
+    for (const ember of state.embers) {
+      const dist = Math.hypot(ember.x - state.pointer.x, ember.y - state.pointer.y);
+      if (dist <= 150) {
+        ember.temp = Math.max(450, ember.temp - 260);
+        spawnSparks(ember.x, ember.y, "#7be0ff", 6);
+      }
+    }
+  }
+
+  function updateHUD() {
+    scoreEl.textContent = state.score.toLocaleString();
+    comboEl.textContent = `x${state.combo}`;
+    shiftEl.textContent = state.shift;
+    bandEl.textContent = `${state.bandMin}°C – ${state.bandMax}°C`;
+    const pct = Math.max(0, Math.min(100, Math.round(state.integrity)));
+    integrityVal.textContent = `${pct}%`;
+    integrityBar.style.width = `${pct}%`;
+  }
+
+  function startGame() {
+    ensureAudio();
+    state.running = true;
+    state.score = 0;
+    state.combo = 1;
+    state.maxCombo = 1;
+    state.scanned = 0;
+    state.peakTemp = 0;
+    state.shift = 1;
+    state.integrity = 100;
+    state.embers = [];
+    state.sparks = [];
+    state.popups = [];
+    state.ventWaves = [];
+    state.spawnTimer = 0.2;
+    state.ventCooldown = 0;
+
+    startOverlay.classList.remove("active");
+    gameoverOverlay.classList.remove("active");
+    updateHUD();
+  }
+
+  function endGame() {
+    state.running = false;
+    finalScoreEl.textContent = state.score.toLocaleString();
+    finalComboEl.textContent = `x${state.maxCombo}`;
+    finalScannedEl.textContent = state.scanned;
+    finalTempEl.textContent = `${Math.round(state.peakTemp)}°C`;
+    gameoverOverlay.classList.add("active");
+    playTone(130, 0.45, "sawtooth", 0.1);
+  }
+
+  function update(dt) {
+    if (!state.running) return;
+
+    state.ventCooldown = Math.max(0, state.ventCooldown - dt);
+    state.shift = 1 + Math.floor(state.scanned / 8);
+
+    const spawnInterval = Math.max(0.65, 1.85 - (state.shift - 1) * 0.12);
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0 && state.embers.length < 14) {
+      spawnEmber();
+      state.spawnTimer = spawnInterval;
+    }
+
+    const scanning = state.pointer.down || state.spaceDown;
+    let activeEmber = null;
+    let bestDist = Infinity;
+
+    for (const ember of state.embers) {
+      ember.x += ember.vx * dt;
+      ember.y += ember.vy * dt;
+      ember.pulse += dt * 4;
+      ember.temp += ember.heatRate * dt;
+
+      if (ember.temp > state.peakTemp) state.peakTemp = ember.temp;
+
+      if (ember.x < ember.radius || ember.x > state.width - ember.radius) ember.vx *= -1;
+      if (ember.y < ember.radius || ember.y > state.height - ember.radius) ember.vy *= -1;
+
+      const dist = Math.hypot(ember.x - state.pointer.x, ember.y - state.pointer.y);
+      if (dist <= ember.radius + 26 && dist < bestDist) {
+        bestDist = dist;
+        activeEmber = ember;
+      }
+    }
+
+    for (let i = state.embers.length - 1; i >= 0; i--) {
+      const ember = state.embers[i];
+
+      if (scanning && ember === activeEmber) {
+        ember.scanProgress += dt * (ember.isCore ? 1.4 : 1.9);
+        if (ember.scanProgress >= 1) {
+          const inBand = ember.temp >= state.bandMin && ember.temp <= state.bandMax;
+          if (inBand) {
+            const base = ember.isCore ? 300 : 100;
+            const pts = base * state.combo;
+            state.score += pts;
+            state.scanned += 1;
+            state.combo = Math.min(12, state.combo + 1);
+            state.maxCombo = Math.max(state.maxCombo, state.combo);
+            state.integrity = Math.min(100, state.integrity + 4);
+            addPopup(ember.x, ember.y, `+${pts}`, "#ffd166");
+            spawnSparks(ember.x, ember.y, "#ffb347", 16);
+            playTone(520 + state.combo * 35, 0.14, "sine", 0.08);
+          } else {
+            state.combo = 1;
+            state.integrity -= 10;
+            addPopup(ember.x, ember.y, "OFF-BAND!", "#ff6b6b");
+            spawnSparks(ember.x, ember.y, "#ff4d6d", 10);
+            playTone(190, 0.2, "square", 0.06);
+          }
+          state.embers.splice(i, 1);
+          continue;
+        }
+      } else {
+        ember.scanProgress = Math.max(0, ember.scanProgress - dt * 1.4);
+      }
+
+      // Overheat explosion
+      if (ember.temp >= 1450) {
+        state.integrity -= ember.isCore ? 20 : 14;
+        state.combo = 1;
+        addPopup(ember.x, ember.y, "THERMAL SURGE!", "#ff3b30");
+        spawnSparks(ember.x, ember.y, "#ff3b30", 22);
+        playTone(110, 0.3, "sawtooth", 0.09);
+        state.embers.splice(i, 1);
+      }
+    }
+
+    for (let i = state.sparks.length - 1; i >= 0; i--) {
+      const s = state.sparks[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      if (s.life <= 0) state.sparks.splice(i, 1);
+    }
+
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const p = state.popups[i];
+      p.y -= 36 * dt;
+      p.life -= dt;
+      if (p.life <= 0) state.popups.splice(i, 1);
+    }
+
+    for (let i = state.ventWaves.length - 1; i >= 0; i--) {
+      const w = state.ventWaves[i];
+      w.radius += (w.maxRadius / 0.45) * dt;
+      w.life -= dt;
+      if (w.life <= 0) state.ventWaves.splice(i, 1);
+    }
+
+    updateHUD();
+    if (state.integrity <= 0) {
+      state.integrity = 0;
+      updateHUD();
+      endGame();
+    }
+  }
+
+  function draw() {
+    // Background forge glow
+    const bgGrad = ctx.createRadialGradient(
+      state.width / 2,
+      state.height * 0.85,
+      40,
+      state.width / 2,
+      state.height / 2,
+      Math.max(state.width, state.height)
+    );
+    bgGrad.addColorStop(0, "#2b1208");
+    bgGrad.addColorStop(0.55, "#130906");
+    bgGrad.addColorStop(1, "#080504");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, state.width, state.height);
+
+    // Vent waves
+    for (const w of state.ventWaves) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(123, 224, 255, ${w.life * 1.6})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Embers
+    let hoveredEmber = null;
+    let bestDist = Infinity;
+
+    for (const ember of state.embers) {
+      const dist = Math.hypot(ember.x - state.pointer.x, ember.y - state.pointer.y);
+      if (dist <= ember.radius + 26 && dist < bestDist) {
+        bestDist = dist;
+        hoveredEmber = ember;
+      }
+
+      const color = tempToColor(ember.temp);
+      const glowRadius = ember.radius * (1.7 + Math.sin(ember.pulse) * 0.12);
+      const grad = ctx.createRadialGradient(ember.x, ember.y, 2, ember.x, ember.y, glowRadius);
+      grad.addColorStop(0, "#fff5e6");
+      grad.addColorStop(0.35, color);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(ember.x, ember.y, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Core ring
+      ctx.strokeStyle = ember.isCore ? "#ffd166" : "rgba(255,255,255,0.28)";
+      ctx.lineWidth = ember.isCore ? 2.5 : 1.2;
+      ctx.beginPath();
+      ctx.arc(ember.x, ember.y, ember.radius * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Scan progress arc
+      if (ember.scanProgress > 0) {
+        ctx.strokeStyle = "#4cd964";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(
+          ember.x,
+          ember.y,
+          ember.radius + 8,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * ember.scanProgress
+        );
+        ctx.stroke();
+      }
+
+      // Temperature label
+      ctx.fillStyle = "#fff3e8";
+      ctx.font = "bold 12px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${Math.round(ember.temp)}°C`, ember.x, ember.y + ember.radius + 18);
+    }
+
+    // Sparks
+    for (const s of state.sparks) {
+      ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Popups
+    for (const p of state.popups) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.font = "bold 15px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(p.text, p.x, p.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // Pyrometer reticle
+    if (state.running) {
+      const { x, y } = state.pointer;
+      const scanning = state.pointer.down || state.spaceDown;
+      ctx.save();
+      ctx.strokeStyle = scanning ? "#4cd964" : "#ffb347";
+      ctx.lineWidth = 1.8;
+
+      ctx.beginPath();
+      ctx.arc(x, y, 22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x - 30, y);
+      ctx.lineTo(x - 12, y);
+      ctx.moveTo(x + 12, y);
+      ctx.lineTo(x + 30, y);
+      ctx.moveTo(x, y - 30);
+      ctx.lineTo(x, y - 12);
+      ctx.moveTo(x, y + 12);
+      ctx.lineTo(x, y + 30);
+      ctx.stroke();
+
+      if (hoveredEmber) {
+        ctx.fillStyle = "#ffd166";
+        ctx.font = "bold 12px Consolas, monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(`PYRO: ${Math.round(hoveredEmber.temp)}°C`, x + 28, y - 18);
+      }
+      ctx.restore();
+    }
+  }
+
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - state.lastTime) / 1000 || 0);
+    state.lastTime = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Input handlers
+  canvas.addEventListener("pointermove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    state.pointer.x = e.clientX - rect.left;
+    state.pointer.y = e.clientY - rect.top;
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.button === 2) {
+      triggerVent();
+      return;
+    }
+    ensureAudio();
+    state.pointer.down = true;
+  });
+
+  window.addEventListener("pointerup", () => {
+    state.pointer.down = false;
+  });
+
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space") {
+      e.preventDefault();
+      state.spaceDown = true;
+    } else if (e.key === "e" || e.key === "E") {
+      triggerVent();
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "Space") {
+      state.spaceDown = false;
+    }
+  });
+
+  startBtn.addEventListener("click", startGame);
+  restartBtn.addEventListener("click", startGame);
+
+  requestAnimationFrame(loop);
+})();

@@ -17,6 +17,9 @@
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const startBtn = document.getElementById("start-btn");
   const restartBtn = document.getElementById("restart-btn");
+  const nextLevelBtn = document.getElementById("next-level-btn");
+  const endBadgeEl = document.getElementById("end-badge");
+  const endTitleEl = document.getElementById("end-title");
   const instructionsBtn = document.getElementById("instructions-btn");
   const levelsBtn = document.getElementById("levels-btn");
   const backFromInstructions = document.getElementById("back-from-instructions");
@@ -315,15 +318,28 @@
     updateHUD();
   }
 
-  function endGame() {
+  function endGame(won = false) {
     state.running = false;
     stopMusic();
     finalScoreEl.textContent = state.score.toLocaleString();
     finalComboEl.textContent = `x${state.maxCombo}`;
     finalScannedEl.textContent = state.scanned;
     finalTempEl.textContent = `${Math.round(state.peakTemp)}°C`;
+
+    if (won) {
+      endBadgeEl.textContent = `LEVEL ${state.startShift} CLEARED`;
+      endBadgeEl.className = "badge";
+      endTitleEl.textContent = state.startShift >= 3 ? "FORGE MASTERED!" : "LEVEL COMPLETE";
+      nextLevelBtn.style.display = state.startShift < 3 ? "block" : "none";
+      playLevelUpSound();
+    } else {
+      endBadgeEl.textContent = "THERMAL CONTAINMENT LOST";
+      endBadgeEl.className = "badge danger";
+      endTitleEl.textContent = "SHIFT ENDED";
+      nextLevelBtn.style.display = "none";
+      playTone(130, 0.45, "sawtooth", 0.1);
+    }
     gameoverOverlay.classList.add("active");
-    playTone(130, 0.45, "sawtooth", 0.1);
   }
 
   function getPyrometerNodes() {
@@ -689,10 +705,14 @@
     }
 
     updateHUD();
+    if (state.scanned >= 8) {
+      endGame(true);
+      return;
+    }
     if (state.integrity <= 0) {
       state.integrity = 0;
       updateHUD();
-      endGame();
+      endGame(false);
     }
   }
 
@@ -1376,6 +1396,12 @@
 
   startBtn.addEventListener("click", startGame);
   restartBtn.addEventListener("click", startGame);
+  nextLevelBtn.addEventListener("click", () => {
+    if (state.startShift < 3) {
+      state.startShift += 1;
+    }
+    startGame();
+  });
 
   requestAnimationFrame(loop);
 })();

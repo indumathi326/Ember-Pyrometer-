@@ -142,8 +142,8 @@
 
       <div id="gameover-overlay" class="overlay">
         <div class="panel">
-          <div class="badge danger">THERMAL CONTAINMENT LOST</div>
-          <h2>SHIFT ENDED</h2>
+          <div id="end-badge" class="badge danger">THERMAL CONTAINMENT LOST</div>
+          <h2 id="end-title">SHIFT ENDED</h2>
           <div class="stats-grid">
             <div class="stat-box">
               <span class="hud-label">FINAL SCORE</span>
@@ -162,7 +162,10 @@
               <span id="final-temp" class="stat-num">0°C</span>
             </div>
           </div>
-          <button id="restart-btn" class="primary-btn">RESTART SHIFT</button>
+          <div class="end-actions">
+            <button id="next-level-btn" class="primary-btn">NEXT LEVEL</button>
+            <button id="restart-btn" class="secondary-btn">RETRY</button>
+          </div>
         </div>
       </div>
     </main>

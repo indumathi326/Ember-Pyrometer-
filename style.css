@@ -78,9 +78,10 @@ body {
 }
 
 .hud-value {
-  font-size: 1.15rem;
+  font-size: 1.08rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .hud-value.accent {

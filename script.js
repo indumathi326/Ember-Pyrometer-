@@ -5,6 +5,9 @@
   const scoreEl = document.getElementById("score-val");
   const comboEl = document.getElementById("combo-val");
   const shiftEl = document.getElementById("shift-val");
+  const livesEl = document.getElementById("lives-val");
+  const gravityEl = document.getElementById("gravity-val");
+  const actionsEl = document.getElementById("actions-val");
   const bandEl = document.getElementById("band-val");
   const integrityBar = document.getElementById("integrity-bar");
   const integrityVal = document.getElementById("integrity-val");
@@ -218,6 +221,11 @@
     scoreEl.textContent = state.score.toLocaleString();
     comboEl.textContent = `x${state.combo}`;
     shiftEl.textContent = state.shift;
+    const livesCount = Math.max(0, Math.ceil(state.integrity / 34));
+    livesEl.textContent = "♥".repeat(livesCount) + "♡".repeat(3 - livesCount);
+    gravityEl.textContent = GRAVITY_DIRS[state.gravityIndex].label;
+    const gravInterval = state.shift >= 3 ? 3 : 5;
+    actionsEl.textContent = `${state.validActions % gravInterval} / ${gravInterval}`;
     bandEl.textContent = `${state.bandMin}°C – ${state.bandMax}°C`;
     const pct = Math.max(0, Math.min(100, Math.round(state.integrity)));
     integrityVal.textContent = `${pct}%`;

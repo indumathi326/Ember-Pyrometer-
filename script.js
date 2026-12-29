@@ -100,11 +100,14 @@
     kilnTemp: 980,
     embers: [],
     fragileCores: [],
+    drafts: [],
     sparks: [],
     ambientSparks: [],
     popups: [],
     ventWaves: [],
     spawnTimer: 0,
+    draftTimer: 2.5,
+    playerInvuln: 0,
     ventCooldown: 0,
     pointer: { x: 0, y: 0, down: false },
     player: { x: 0, y: 0, radius: 18, speed: 290, angle: 0 },
@@ -247,6 +250,7 @@
     state.integrity = 100;
     state.kilnTemp = 980;
     state.embers = [];
+    state.drafts = [];
     state.fragileCores = [
       { x: state.width * 0.24, y: state.height * 0.26, hp: 100, radius: 22 },
       { x: state.width * 0.5, y: state.height * 0.2, hp: 100, radius: 22 },
@@ -256,6 +260,8 @@
     state.popups = [];
     state.ventWaves = [];
     state.spawnTimer = 0.2;
+    state.draftTimer = 2.5;
+    state.playerInvuln = 0;
     state.ventCooldown = 0;
     state.player.x = state.width / 2;
     state.player.y = state.height * 0.72;
@@ -279,6 +285,7 @@
     if (!state.running) return;
 
     state.ventCooldown = Math.max(0, state.ventCooldown - dt);
+    state.playerInvuln = Math.max(0, state.playerInvuln - dt);
     state.shift = state.startShift + Math.floor(state.scanned / 8);
 
     // Kiln temperature drift & integrity feedback
@@ -339,6 +346,61 @@
     if (state.spawnTimer <= 0 && state.embers.length < 14) {
       spawnEmber();
       state.spawnTimer = spawnInterval;
+    }
+
+    // Charcoal drafts in Level 2 and Level 3 (shift >= 2)
+    if (state.shift >= 2) {
+      state.draftTimer -= dt;
+      if (state.draftTimer <= 0) {
+        const horizontal = Math.random() < 0.5;
+        const fromStart = Math.random() < 0.5;
+        const speed = state.shift >= 3 ? 360 : 270;
+        const lane = horizontal
+          ? rand(80, Math.max(120, state.height - 80))
+          : rand(100, Math.max(140, state.width - 100));
+        state.drafts.push({
+          horizontal,
+          fromStart,
+          lane,
+          pos: horizontal ? (fromStart ? -40 : state.width + 40) : (fromStart ? -40 : state.height + 40),
+          vx: horizontal ? (fromStart ? speed : -speed) : 0,
+          vy: horizontal ? 0 : (fromStart ? speed : -speed),
+          radius: 28,
+          warnTimer: 1.35,
+        });
+        state.draftTimer = state.shift >= 3 ? 3.2 : 4.6;
+      }
+    }
+
+    for (let i = state.drafts.length - 1; i >= 0; i--) {
+      const d = state.drafts[i];
+      if (d.warnTimer > 0) {
+        d.warnTimer -= dt;
+        continue;
+      }
+      d.pos += (d.horizontal ? d.vx : d.vy) * dt;
+      const dx = d.horizontal ? d.pos : d.lane;
+      const dy = d.horizontal ? d.lane : d.pos;
+
+      // Collision with player
+      if (
+        state.playerInvuln <= 0 &&
+        Math.hypot(dx - state.player.x, dy - state.player.y) <= d.radius + state.player.radius
+      ) {
+        state.playerInvuln = 1.0;
+        state.integrity -= 12;
+        state.combo = 1;
+        addPopup(state.player.x, state.player.y - 20, "CHARCOAL DRAFT!", "#ff6b6b");
+        spawnSparks(state.player.x, state.player.y, "#555", 16);
+        playTone(150, 0.25, "sawtooth", 0.08);
+      }
+
+      if (
+        (d.horizontal && (d.pos < -80 || d.pos > state.width + 80)) ||
+        (!d.horizontal && (d.pos < -80 || d.pos > state.height + 80))
+      ) {
+        state.drafts.splice(i, 1);
+      }
     }
 
     const scanning = state.pointer.down || state.spaceDown;
@@ -598,6 +660,61 @@
   function drawPlayer() {
     if (!state.running) return;
     const { x, y, radius, angle } = state.player;
+    // Charcoal drafts in Level 2 and Level 3 (shift >= 2)
+    if (state.shift >= 2) {
+      state.draftTimer -= dt;
+      if (state.draftTimer <= 0) {
+        const horizontal = Math.random() < 0.5;
+        const fromStart = Math.random() < 0.5;
+        const speed = state.shift >= 3 ? 360 : 270;
+        const lane = horizontal
+          ? rand(80, Math.max(120, state.height - 80))
+          : rand(100, Math.max(140, state.width - 100));
+        state.drafts.push({
+          horizontal,
+          fromStart,
+          lane,
+          pos: horizontal ? (fromStart ? -40 : state.width + 40) : (fromStart ? -40 : state.height + 40),
+          vx: horizontal ? (fromStart ? speed : -speed) : 0,
+          vy: horizontal ? 0 : (fromStart ? speed : -speed),
+          radius: 28,
+          warnTimer: 1.35,
+        });
+        state.draftTimer = state.shift >= 3 ? 3.2 : 4.6;
+      }
+    }
+
+    for (let i = state.drafts.length - 1; i >= 0; i--) {
+      const d = state.drafts[i];
+      if (d.warnTimer > 0) {
+        d.warnTimer -= dt;
+        continue;
+      }
+      d.pos += (d.horizontal ? d.vx : d.vy) * dt;
+      const dx = d.horizontal ? d.pos : d.lane;
+      const dy = d.horizontal ? d.lane : d.pos;
+
+      // Collision with player
+      if (
+        state.playerInvuln <= 0 &&
+        Math.hypot(dx - state.player.x, dy - state.player.y) <= d.radius + state.player.radius
+      ) {
+        state.playerInvuln = 1.0;
+        state.integrity -= 12;
+        state.combo = 1;
+        addPopup(state.player.x, state.player.y - 20, "CHARCOAL DRAFT!", "#ff6b6b");
+        spawnSparks(state.player.x, state.player.y, "#555", 16);
+        playTone(150, 0.25, "sawtooth", 0.08);
+      }
+
+      if (
+        (d.horizontal && (d.pos < -80 || d.pos > state.width + 80)) ||
+        (!d.horizontal && (d.pos < -80 || d.pos > state.height + 80))
+      ) {
+        state.drafts.splice(i, 1);
+      }
+    }
+
     const scanning = state.pointer.down || state.spaceDown;
 
     // Pyrometer beam from player to reticle when scanning
@@ -762,11 +879,50 @@
     }
   }
 
+  function drawDrafts() {
+    for (const d of state.drafts) {
+      ctx.save();
+      if (d.warnTimer > 0) {
+        const pulse = 0.25 + 0.25 * Math.sin(state.time * 16);
+        ctx.fillStyle = `rgba(255, 80, 40, ${pulse})`;
+        ctx.strokeStyle = "rgba(255, 140, 50, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([8, 6]);
+        if (d.horizontal) {
+          ctx.fillRect(0, d.lane - d.radius, state.width, d.radius * 2);
+          ctx.strokeRect(0, d.lane - d.radius, state.width, d.radius * 2);
+        } else {
+          ctx.fillRect(d.lane - d.radius, 0, d.radius * 2, state.height);
+          ctx.strokeRect(d.lane - d.radius, 0, d.radius * 2, state.height);
+        }
+      } else {
+        const dx = d.horizontal ? d.pos : d.lane;
+        const dy = d.horizontal ? d.lane : d.pos;
+        const grad = ctx.createRadialGradient(dx, dy, 4, dx, dy, d.radius * 1.4);
+        grad.addColorStop(0, "rgba(30, 26, 26, 0.95)");
+        grad.addColorStop(0.6, "rgba(80, 40, 25, 0.7)");
+        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(dx, dy, d.radius * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#ff6b35";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(dx, dy, d.radius * 0.75, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   function draw() {
     drawForgeEnvironment();
     drawForgeGrid();
     drawPyrometerNodes();
     drawFragileCores();
+    drawDrafts();
 
     // Vent waves
     for (const w of state.ventWaves) {
@@ -870,7 +1026,62 @@
     }
     if (state.running) {
       const { x, y } = state.pointer;
-      const scanning = state.pointer.down || state.spaceDown;
+      // Charcoal drafts in Level 2 and Level 3 (shift >= 2)
+    if (state.shift >= 2) {
+      state.draftTimer -= dt;
+      if (state.draftTimer <= 0) {
+        const horizontal = Math.random() < 0.5;
+        const fromStart = Math.random() < 0.5;
+        const speed = state.shift >= 3 ? 360 : 270;
+        const lane = horizontal
+          ? rand(80, Math.max(120, state.height - 80))
+          : rand(100, Math.max(140, state.width - 100));
+        state.drafts.push({
+          horizontal,
+          fromStart,
+          lane,
+          pos: horizontal ? (fromStart ? -40 : state.width + 40) : (fromStart ? -40 : state.height + 40),
+          vx: horizontal ? (fromStart ? speed : -speed) : 0,
+          vy: horizontal ? 0 : (fromStart ? speed : -speed),
+          radius: 28,
+          warnTimer: 1.35,
+        });
+        state.draftTimer = state.shift >= 3 ? 3.2 : 4.6;
+      }
+    }
+
+    for (let i = state.drafts.length - 1; i >= 0; i--) {
+      const d = state.drafts[i];
+      if (d.warnTimer > 0) {
+        d.warnTimer -= dt;
+        continue;
+      }
+      d.pos += (d.horizontal ? d.vx : d.vy) * dt;
+      const dx = d.horizontal ? d.pos : d.lane;
+      const dy = d.horizontal ? d.lane : d.pos;
+
+      // Collision with player
+      if (
+        state.playerInvuln <= 0 &&
+        Math.hypot(dx - state.player.x, dy - state.player.y) <= d.radius + state.player.radius
+      ) {
+        state.playerInvuln = 1.0;
+        state.integrity -= 12;
+        state.combo = 1;
+        addPopup(state.player.x, state.player.y - 20, "CHARCOAL DRAFT!", "#ff6b6b");
+        spawnSparks(state.player.x, state.player.y, "#555", 16);
+        playTone(150, 0.25, "sawtooth", 0.08);
+      }
+
+      if (
+        (d.horizontal && (d.pos < -80 || d.pos > state.width + 80)) ||
+        (!d.horizontal && (d.pos < -80 || d.pos > state.height + 80))
+      ) {
+        state.drafts.splice(i, 1);
+      }
+    }
+
+    const scanning = state.pointer.down || state.spaceDown;
       ctx.save();
       ctx.strokeStyle = scanning ? "#4cd964" : "#ffb347";
       ctx.lineWidth = 1.8;

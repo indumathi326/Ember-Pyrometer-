@@ -85,6 +85,8 @@
     spawnTimer: 0,
     ventCooldown: 0,
     pointer: { x: 0, y: 0, down: false },
+    player: { x: 0, y: 0, radius: 18, speed: 290, angle: 0 },
+    keys: {},
     spaceDown: false,
     lastTime: 0,
     time: 0,
@@ -99,6 +101,10 @@
     if (state.pointer.x === 0 && state.pointer.y === 0) {
       state.pointer.x = state.width / 2;
       state.pointer.y = state.height / 2;
+    }
+    if (state.player.x === 0 && state.player.y === 0) {
+      state.player.x = state.width / 2;
+      state.player.y = state.height * 0.72;
     }
   }
   window.addEventListener("resize", resize);
@@ -206,6 +212,8 @@
     state.ventWaves = [];
     state.spawnTimer = 0.2;
     state.ventCooldown = 0;
+    state.player.x = state.width / 2;
+    state.player.y = state.height * 0.72;
 
     startOverlay.classList.remove("active");
     gameoverOverlay.classList.remove("active");
@@ -227,6 +235,33 @@
 
     state.ventCooldown = Math.max(0, state.ventCooldown - dt);
     state.shift = state.startShift + Math.floor(state.scanned / 8);
+
+    // Player movement (Keyboard WASD/Arrows + smooth Mouse follow when no keys held)
+    let moveX = 0;
+    let moveY = 0;
+    if (state.keys["KeyW"] || state.keys["ArrowUp"]) moveY -= 1;
+    if (state.keys["KeyS"] || state.keys["ArrowDown"]) moveY += 1;
+    if (state.keys["KeyA"] || state.keys["ArrowLeft"]) moveX -= 1;
+    if (state.keys["KeyD"] || state.keys["ArrowRight"]) moveX += 1;
+
+    if (moveX !== 0 || moveY !== 0) {
+      const len = Math.hypot(moveX, moveY);
+      state.player.x += (moveX / len) * state.player.speed * dt;
+      state.player.y += (moveY / len) * state.player.speed * dt;
+    } else {
+      const dx = state.pointer.x - state.player.x;
+      const dy = state.pointer.y - state.player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 6) {
+        const step = Math.min(dist, state.player.speed * 0.75 * dt);
+        state.player.x += (dx / dist) * step;
+        state.player.y += (dy / dist) * step;
+      }
+    }
+
+    state.player.x = Math.max(state.player.radius, Math.min(state.width - state.player.radius, state.player.x));
+    state.player.y = Math.max(state.player.radius, Math.min(state.height - state.player.radius, state.player.y));
+    state.player.angle = Math.atan2(state.pointer.y - state.player.y, state.pointer.x - state.player.x);
 
     const spawnInterval = Math.max(0.65, 1.85 - (state.shift - 1) * 0.12);
     state.spawnTimer -= dt;
@@ -467,6 +502,53 @@
     ctx.restore();
   }
 
+  function drawPlayer() {
+    if (!state.running) return;
+    const { x, y, radius, angle } = state.player;
+    const scanning = state.pointer.down || state.spaceDown;
+
+    // Pyrometer beam from player to reticle when scanning
+    if (scanning) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(76, 217, 100, 0.55)";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+      ctx.lineTo(state.pointer.x, state.pointer.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    // Outer metallic armor ring
+    ctx.fillStyle = "#262122";
+    ctx.strokeStyle = "#ff8c32";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pyrometer lance barrel
+    ctx.fillStyle = "#3a3130";
+    ctx.strokeStyle = "#ffd166";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(radius - 4, -4, 14, 8);
+    ctx.strokeRect(radius - 4, -4, 14, 8);
+
+    // Glowing visor core
+    ctx.fillStyle = scanning ? "#4cd964" : "#ffb347";
+    ctx.beginPath();
+    ctx.arc(4, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function draw() {
     drawForgeEnvironment();
     drawForgeGrid();
@@ -555,6 +637,7 @@
     ctx.globalAlpha = 1;
 
     // Pyrometer reticle
+    drawPlayer();
     if (state.running) {
       const { x, y } = state.pointer;
       const scanning = state.pointer.down || state.spaceDown;
@@ -619,6 +702,7 @@
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
   window.addEventListener("keydown", (e) => {
+    state.keys[e.code] = true;
     if (e.code === "Space") {
       e.preventDefault();
       state.spaceDown = true;
@@ -628,6 +712,7 @@
   });
 
   window.addEventListener("keyup", (e) => {
+    state.keys[e.code] = false;
     if (e.code === "Space") {
       state.spaceDown = false;
     }

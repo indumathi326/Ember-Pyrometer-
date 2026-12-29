@@ -35,7 +35,12 @@
     yellow: "#ffd93d",
     green: "#4cd964",
   };
-  const FILAMENT_KEYS = ["red", "blue", "yellow", "green"];
+  const GRAVITY_DIRS = [
+    { gx: 0, gy: 1, label: "↓ DOWN" },
+    { gx: -1, gy: 0, label: "← LEFT" },
+    { gx: 0, gy: -1, label: "↑ UP" },
+    { gx: 1, gy: 0, label: "→ RIGHT" },
+  ];
 
   const finalScoreEl = document.getElementById("final-score");
   const finalComboEl = document.getElementById("final-combo");
@@ -84,6 +89,8 @@
     combo: 1,
     maxCombo: 1,
     scanned: 0,
+    validActions: 0,
+    gravityIndex: 0,
     peakTemp: 0,
     startShift: 1,
     shift: 1,
@@ -233,6 +240,8 @@
     state.combo = 1;
     state.maxCombo = 1;
     state.scanned = 0;
+    state.validActions = 0;
+    state.gravityIndex = 0;
     state.peakTemp = 0;
     state.shift = state.startShift;
     state.integrity = 100;
@@ -336,7 +345,10 @@
     let activeEmber = null;
     let bestDist = Infinity;
 
+    const grav = GRAVITY_DIRS[state.gravityIndex];
     for (const ember of state.embers) {
+      ember.vx += grav.gx * 18 * dt;
+      ember.vy += grav.gy * 18 * dt;
       ember.x += ember.vx * dt;
       ember.y += ember.vy * dt;
       ember.pulse += dt * 4;
@@ -367,12 +379,24 @@
             const pts = Math.round(base * 1.5) * state.combo;
             state.score += pts;
             state.scanned += 1;
+            state.validActions += 1;
             state.combo = Math.min(12, state.combo + 1);
             state.maxCombo = Math.max(state.maxCombo, state.combo);
             state.integrity = Math.min(100, state.integrity + 5);
             addPopup(ember.x, ember.y, `MATCH +${pts}`, FILAMENT_COLORS[ember.filament]);
             spawnSparks(ember.x, ember.y, FILAMENT_COLORS[ember.filament], 18);
             playTone(540 + state.combo * 35, 0.14, "sine", 0.08);
+
+            if (state.validActions % 5 === 0) {
+              state.gravityIndex = (state.gravityIndex + 1) % 4;
+              addPopup(
+                state.width / 2,
+                state.height * 0.35,
+                `GRAVITY 90° CW (${GRAVITY_DIRS[state.gravityIndex].label})`,
+                "#7be0ff"
+              );
+              playTone(660, 0.22, "triangle", 0.09);
+            }
           } else if (inBand) {
             state.combo = 1;
             state.integrity -= 6;
@@ -829,6 +853,21 @@
 
     // Pyrometer reticle
     drawPlayer();
+    if (state.running) {
+      ctx.save();
+      ctx.fillStyle = "rgba(18, 14, 14, 0.85)";
+      ctx.strokeStyle = "rgba(255, 140, 50, 0.35)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(14, 14, 146, 28, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "bold 11px Consolas, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(`GRAVITY: ${GRAVITY_DIRS[state.gravityIndex].label}`, 24, 32);
+      ctx.restore();
+    }
     if (state.running) {
       const { x, y } = state.pointer;
       const scanning = state.pointer.down || state.spaceDown;

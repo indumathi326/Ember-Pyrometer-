@@ -288,3 +288,109 @@ h2 {
 .primary-btn:active {
   transform: translateY(1px);
 }
+
+.logo-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.game-logo {
+  filter: drop-shadow(0 0 14px rgba(255, 140, 50, 0.55));
+}
+
+.menu-view {
+  display: none;
+}
+
+.menu-view.active {
+  display: block;
+}
+
+.menu-view h3 {
+  font-size: 1.05rem;
+  letter-spacing: 0.1em;
+  color: var(--accent-bright);
+  margin-bottom: 12px;
+}
+
+.selected-level-pill {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 140, 50, 0.22);
+  border-radius: 999px;
+  padding: 6px 14px;
+  margin-bottom: 14px;
+}
+
+.selected-level-pill strong {
+  color: var(--accent-bright);
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.secondary-btn {
+  width: 100%;
+  padding: 11px 18px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 140, 50, 0.32);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.secondary-btn:hover {
+  background: rgba(255, 140, 50, 0.16);
+  border-color: var(--accent);
+}
+
+.level-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.level-card {
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.level-card:hover {
+  border-color: rgba(255, 140, 50, 0.5);
+  background: rgba(255, 140, 50, 0.08);
+}
+
+.level-card.active {
+  border-color: var(--accent-bright);
+  background: rgba(255, 140, 50, 0.16);
+}
+
+.level-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--accent-bright);
+}
+
+.level-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}

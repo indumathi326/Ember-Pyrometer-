@@ -14,6 +14,15 @@
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const startBtn = document.getElementById("start-btn");
   const restartBtn = document.getElementById("restart-btn");
+  const instructionsBtn = document.getElementById("instructions-btn");
+  const levelsBtn = document.getElementById("levels-btn");
+  const backFromInstructions = document.getElementById("back-from-instructions");
+  const backFromLevels = document.getElementById("back-from-levels");
+  const menuMain = document.getElementById("menu-main");
+  const menuInstructions = document.getElementById("menu-instructions");
+  const menuLevels = document.getElementById("menu-levels");
+  const selectedLevelLabel = document.getElementById("selected-level-label");
+  const levelCards = document.querySelectorAll(".level-card");
 
   const finalScoreEl = document.getElementById("final-score");
   const finalComboEl = document.getElementById("final-combo");
@@ -63,6 +72,7 @@
     maxCombo: 1,
     scanned: 0,
     peakTemp: 0,
+    startShift: 1,
     shift: 1,
     integrity: 100,
     bandMin: 850,
@@ -188,7 +198,7 @@
     state.maxCombo = 1;
     state.scanned = 0;
     state.peakTemp = 0;
-    state.shift = 1;
+    state.shift = state.startShift;
     state.integrity = 100;
     state.embers = [];
     state.sparks = [];
@@ -216,7 +226,7 @@
     if (!state.running) return;
 
     state.ventCooldown = Math.max(0, state.ventCooldown - dt);
-    state.shift = 1 + Math.floor(state.scanned / 8);
+    state.shift = state.startShift + Math.floor(state.scanned / 8);
 
     const spawnInterval = Math.max(0.65, 1.85 - (state.shift - 1) * 0.12);
     state.spawnTimer -= dt;
@@ -621,6 +631,28 @@
     if (e.code === "Space") {
       state.spaceDown = false;
     }
+  });
+
+  function showMenuView(view) {
+    menuMain.classList.remove("active");
+    menuInstructions.classList.remove("active");
+    menuLevels.classList.remove("active");
+    view.classList.add("active");
+  }
+
+  instructionsBtn.addEventListener("click", () => showMenuView(menuInstructions));
+  levelsBtn.addEventListener("click", () => showMenuView(menuLevels));
+  backFromInstructions.addEventListener("click", () => showMenuView(menuMain));
+  backFromLevels.addEventListener("click", () => showMenuView(menuMain));
+
+  levelCards.forEach((card) => {
+    card.addEventListener("click", () => {
+      levelCards.forEach((c) => c.classList.remove("active"));
+      card.classList.add("active");
+      state.startShift = Number(card.dataset.shift) || 1;
+      selectedLevelLabel.textContent = card.dataset.label;
+      showMenuView(menuMain);
+    });
   });
 
   startBtn.addEventListener("click", startGame);

@@ -47,18 +47,67 @@
       <canvas id="game-canvas"></canvas>
 
       <div id="start-overlay" class="overlay active">
-        <div class="panel">
+        <div class="panel title-panel">
+          <div class="logo-wrap">
+            <svg class="game-logo" viewBox="0 0 64 64" width="60" height="60" aria-hidden="true">
+              <defs>
+                <radialGradient id="emberCore" cx="50%" cy="55%" r="50%">
+                  <stop offset="0%" stop-color="#fff6d6" />
+                  <stop offset="50%" stop-color="#ff9f2e" />
+                  <stop offset="100%" stop-color="#c8320f" />
+                </radialGradient>
+              </defs>
+              <circle cx="32" cy="32" r="28" fill="#181211" stroke="#ff8c32" stroke-width="2.5" />
+              <circle cx="32" cy="32" r="18" fill="url(#emberCore)" />
+              <path d="M32 6 L32 14 M32 50 L32 58 M6 32 L14 32 M50 32 L58 32" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round" />
+            </svg>
+          </div>
           <div class="badge">OPTICAL THERMAL INSTRUMENT</div>
           <h1>EMBER PYROMETER</h1>
           <p class="subtitle">
-            Calibrate glowing forge embers within the target thermal band before they cool to ash or surge past critical limits.
+            Calibrate glowing forge embers within the target thermal band before they cool or surge past critical limits.
           </p>
-          <ul class="controls-list">
-            <li><strong>Aim:</strong> Move Mouse / Touch</li>
-            <li><strong>Scan Ember:</strong> Hold <code>Left Click</code> or <code>Space</code></li>
-            <li><strong>Cool / Vent:</strong> <code>Right Click</code> or <code>E</code> (drops nearby ember heat)</li>
-          </ul>
-          <button id="start-btn" class="primary-btn">IGNITE FURNACE</button>
+
+          <div id="menu-main" class="menu-view active">
+            <div class="selected-level-pill">
+              Selected: <strong id="selected-level-label">Shift 1 — Apprentice Forge</strong>
+            </div>
+            <div class="menu-actions">
+              <button id="start-btn" class="primary-btn">PLAY</button>
+              <button id="instructions-btn" class="secondary-btn">INSTRUCTIONS</button>
+              <button id="levels-btn" class="secondary-btn">LEVEL SELECTION</button>
+            </div>
+          </div>
+
+          <div id="menu-instructions" class="menu-view">
+            <h3>HOW TO PLAY</h3>
+            <ul class="controls-list">
+              <li><strong>Aim:</strong> Move Mouse / Touch</li>
+              <li><strong>Scan Ember:</strong> Hold <code>Left Click</code> or <code>Space</code></li>
+              <li><strong>Cool / Vent:</strong> <code>Right Click</code> or <code>E</code> (drops nearby ember heat)</li>
+              <li><strong>Goal:</strong> Complete scans inside the <code>Target Band</code> to build combos and keep Furnace Integrity above 0%.</li>
+            </ul>
+            <button id="back-from-instructions" class="secondary-btn">BACK TO MENU</button>
+          </div>
+
+          <div id="menu-levels" class="menu-view">
+            <h3>SELECT SHIFT</h3>
+            <div class="level-grid">
+              <button class="level-card active" data-shift="1" data-label="Shift 1 — Apprentice Forge">
+                <span class="level-title">Shift 1: Apprentice Forge</span>
+                <span class="level-desc">Steady heat rate • Standard embers</span>
+              </button>
+              <button class="level-card" data-shift="2" data-label="Shift 2 — Crucible Hearth">
+                <span class="level-title">Shift 2: Crucible Hearth</span>
+                <span class="level-desc">Faster heating • More frequent spawns</span>
+              </button>
+              <button class="level-card" data-shift="3" data-label="Shift 3 — Master Blast Furnace">
+                <span class="level-title">Shift 3: Master Blast Furnace</span>
+                <span class="level-desc">High thermal surge risk • Maximum intensity</span>
+              </button>
+            </div>
+            <button id="back-from-levels" class="secondary-btn">BACK TO MENU</button>
+          </div>
         </div>
       </div>
 
